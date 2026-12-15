@@ -17,6 +17,7 @@ fun matches(name: String, filter: String): Boolean {
 }
 
 fun formatSize(bytes: Long): String = when {
+    bytes >= 1_000_000_000 -> "%.1f GB".format(bytes / 1_000_000_000.0)
     bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
     bytes >= 1_000 -> "%d KB".format(bytes / 1_000)
     else -> "$bytes B"

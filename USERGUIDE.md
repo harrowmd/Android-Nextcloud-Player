@@ -59,7 +59,8 @@ Each track row shows its name in full, then a details line, for example:
 
 ### The ⋮ menu
 
-- **Go to History / Go to Favourites / Go to Bookmarks / Go to Log / Go to Nextcloud / Go to local storage**
+- **Go to History / Go to Favourites / Go to Bookmarks / Go to Log / Go to Nextcloud / Go to local storage /
+  Go to recently added on phone**
 - **Statistics**, **Refresh**
 - **Sort: newest first** (otherwise A–Z; names starting with `_` always come first)
 - **Show only audio and video files** (on by default)
@@ -75,7 +76,8 @@ Each track row shows its name in full, then a details line, for example:
   chapter follows automatically.
 - When the next track starts, the list scrolls so the playing track is in the middle, and the pink
   tap highlight is cleared.
-- Long-press also offers **♥ Add to favourites**, **⬇ Save to phone** (folders) and **ℹ Details** (the exact
+- Long-press also offers **📂 Open its folder** (for files listed away from their folder: History, search hits,
+  Recently added), **♥ Add to favourites**, **⬇ Save to phone** (folders) and **ℹ Details** (the exact
   original file name, size and date).
 
 ### Player bar
@@ -208,6 +210,20 @@ app is uninstalled**. Updating the app keeps them.
 **⋮ → Go to local storage** lists the phone's storage (internal and SD card). Android asks once for
 permission to read music and audio files, and for videos. Browse and play exactly as with Nextcloud – resume, history,
 favourites, search and statistics all work for local files too.
+
+On a phone, music and videos end up in many different folders (Download, Music, Movies, WhatsApp, recorder
+apps, …). Two lists at the top of local storage find them for you:
+
+- **Recently added** – the 200 newest audio and video files on the phone, wherever they are, newest first,
+  with their folder and the date they arrived. Also in **⋮ → Go to recently added on phone**.
+- **Folders with media** – every folder that holds audio or video, the one with the newest arrival first.
+  Each row shows how many audio files and videos it has, their total size, the newest date and where the
+  folder is. Tap one to open it.
+
+Long-press a file in Recently added → **▶ Play** plays it with the rest of its folder as the queue, or
+**📂 Open its folder** to go to the folder without playing. **Back** from a folder opened from one of these lists
+returns to the list. Both lists come from Android's media index, so they are quick. Files in hidden folders,
+and in folders with a `.nomedia` file, are not included.
 
 ## Sleep timer and speed
 

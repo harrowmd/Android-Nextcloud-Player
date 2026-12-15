@@ -268,8 +268,9 @@ class MainActivity : AppCompatActivity() {
             R.id.m_log -> showLog()
             R.id.m_refresh -> if (logMode) showLog() else if (bmMode) showBookmarks() else if (favMode) showFavourites() else if (historyMode) showHistory() else load()
             R.id.m_favs -> showFavourites()
-            R.id.m_home -> { historyMode = false; openFolder("") }
-            R.id.m_local -> { historyMode = false; openFolder(LOCAL) }
+            R.id.m_home -> { historyMode = false; helperReturn = null; openFolder("") }
+            R.id.m_local -> { historyMode = false; helperReturn = null; openFolder(LOCAL) }
+            R.id.m_recent -> { historyMode = false; helperReturn = null; openFolder(LOCAL_RECENT) }
             R.id.m_sort -> { prefs.newestFirst = !prefs.newestFirst; applyFilter() }
             R.id.m_audio -> { prefs.audioOnly = !prefs.audioOnly; applyFilter() }
             R.id.m_account -> showAccount()
@@ -295,9 +296,15 @@ class MainActivity : AppCompatActivity() {
         load()
     }
 
+    /** (folder, helper list) when a folder was opened from Recently added / Folders with media. */
+    private var helperReturn: Pair<String, String>? = null
+
     private fun goUp() {
         if (historyMode) { historyMode = false; favMode = false; bmMode = false; logMode = false; filter.setText(""); load(); return }
         if (path.isEmpty() || path == LOCAL) return
+        // Back from a folder opened from a helper list goes back to that list.
+        helperReturn?.let { (folder, helper) -> if (folder == path) { helperReturn = null; openFolder(helper); return } }
+        if (isHelper(path)) { openFolder(LOCAL); return }
         if (isLocal(path)) {
             val roots = LocalStorage.roots(this).map { LOCAL + it.second }
             openFolder(if (path in roots) LOCAL else path.substringBeforeLast('/'))
@@ -329,6 +336,8 @@ class MainActivity : AppCompatActivity() {
     /** Header text for a local path: (parent line, folder name). */
     private fun localTitles(p: String): Pair<String, String> {
         if (p == LOCAL) return "" to "Local storage"
+        if (p == LOCAL_RECENT) return "Local storage" to "Recently added"
+        if (p == LOCAL_FOLDERS) return "Local storage" to "Folders with media"
         val abs = p.removePrefix(LOCAL)
         val root = LocalStorage.roots(this).filter { abs == it.second || abs.startsWith(it.second + "/") }
             .maxByOrNull { it.second.length } ?: return "Local storage" to abs
@@ -357,8 +366,15 @@ class MainActivity : AppCompatActivity() {
             askedVideo = true
             requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_VIDEO), 2)
         }
+        if (isHelper(p)) { loadHelper(p); return }
         status.isVisible = false
-        all = if (p == LOCAL) LocalStorage.roots(this).map { (n, abs) -> Entry(n, true, 0, 0, "", target = LOCAL + abs) }
+        // The two helper lists first: media files are often scattered over many folders on a phone.
+        all = if (p == LOCAL) listOf(
+            Entry("Recently added", true, 0, 0, "", target = LOCAL_RECENT,
+                note = "🕘  the newest audio and video files, wherever they are"),
+            Entry("Folders with media", true, 0, 0, "", target = LOCAL_FOLDERS,
+                note = "🎞  every folder with audio or video, newest arrivals first"),
+        ) + LocalStorage.roots(this).map { (n, abs) -> Entry(n, true, 0, 0, "", target = LOCAL + abs, note = "storage") }
         else LocalStorage.list(p) ?: run {
             status.text = "Can't read this folder."; status.isVisible = true; emptyList()
         }
@@ -383,6 +399,40 @@ class MainActivity : AppCompatActivity() {
             pending >= 0 -> { lm.scrollToPositionWithOffset(pending, list.height / 3); onEntryClick(adapter.items[pending]) }
             lastIdx >= 0 -> { lm.scrollToPositionWithOffset(lastIdx, list.height / 3); if (select) adapter.selected = last }
             else -> list.scrollToPosition(scrollPos[p] ?: 0)
+        }
+    }
+
+    /** Recently added / Folders with media: built from Android's media index, kept in their own order. */
+    private fun loadHelper(p: String) {
+        setPrefix("")
+        prefs.lastPath = p
+        status.text = "Looking for audio and video on the phone…"
+        status.isVisible = true
+        val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        loadJob = lifecycleScope.launch {
+            val files = withContext(Dispatchers.IO) { LocalStorage.mediaFiles(this@MainActivity) }
+            all = withContext(Dispatchers.Default) {
+                if (p == LOCAL_FOLDERS) LocalStorage.mediaFolders(files).map { f ->
+                    val counts = listOfNotNull(
+                        if (f.audio > 0) "${f.audio} audio" else null,
+                        if (f.video > 0) "${f.video} " + if (f.video == 1) "video" else "videos" else null,
+                    ).joinToString(", ")
+                    val where = localTitles(LOCAL + f.path.substringBeforeLast('/')).let { (par, n) ->
+                        (par.removePrefix("Local storage").removePrefix(" › ").split(" › ") + n).filter { it.isNotEmpty() }.joinToString(" › ")
+                            // Apps' media folders: "Android › media › com.whatsapp › WhatsApp" → "WhatsApp".
+                            .replace(Regex("Android › media › [^›]+ › "), "")
+                    }
+                    Entry(f.path.substringAfterLast('/'), true, 0, f.newest, "", target = LOCAL + f.path,
+                        note = "$counts  ·  ${formatSize(f.size)}  ·  newest ${df.format(Date(f.newest))}\nin $where")
+                }
+                else LocalStorage.recent(files).map { m ->
+                    Entry(m.name, false, m.size, m.added, m.mime, folder = LOCAL + m.folder)
+                }
+            }
+            status.isVisible = false
+            applyFilter()
+            list.scrollToPosition(scrollPos[p] ?: 0)
+            if (all.isEmpty()) { status.text = "No audio or video files found on the phone."; status.isVisible = true }
         }
     }
 
@@ -689,7 +739,7 @@ class MainActivity : AppCompatActivity() {
         searchJob?.cancel()
         val f = filter.text.toString().trim()
         val p = path
-        if (historyMode || f.length < 3 || p == LOCAL) {
+        if (historyMode || f.length < 3 || p == LOCAL || isHelper(p)) {
             if (deep.isNotEmpty()) { deep = emptyList(); applyFilter() }
             return
         }
@@ -730,7 +780,7 @@ class MainActivity : AppCompatActivity() {
         val here = all
             .filter { it.isDir || !prefs.audioOnly || it.isMedia }
             .filter { matches(it.name, f) }
-            .let { l -> if (historyMode) return l else l }
+            .let { l -> if (historyMode || path == LOCAL || isHelper(path)) return l else l }
             .sortedWith(compareBy<Entry> { !it.isDir }.then(
                 if (prefs.newestFirst) compareByDescending<Entry> { it.modified }.then(byName) else byName
             ))
@@ -747,6 +797,8 @@ class MainActivity : AppCompatActivity() {
         } else if (loadJob?.isActive != true) {
             status.isVisible = false
         }
+        if (path == LOCAL_RECENT && !historyMode) { showCount("${adapter.items.size} newest audio and video files, newest first"); return }
+        if (path == LOCAL_FOLDERS && !historyMode) { showCount("${adapter.items.size} folders with audio or video"); return }
         if (logMode) { showCount("last ${adapter.items.size} played"); return }
         if (bmMode) { showCount("${adapter.items.size} bookmarks"); return }
         if (favMode) { showCount("${adapter.items.size} favourites"); return }
@@ -774,8 +826,9 @@ class MainActivity : AppCompatActivity() {
             // History row: open its folder, then play it from where it was left.
             // A track that was played to the end: carry on with the next one (History and Log rows).
             val sepF = if (e.folder.isEmpty()) "" else "/"
-            pendingNext = e.bookmark == null && !favMode &&
+            pendingNext = historyMode && e.bookmark == null && !favMode &&
                 (logMode || History.get(e.folder + sepF + e.name)?.done == true)
+            if (isHelper(path)) helperReturn = e.folder to path
             historyMode = false
             favMode = false; bmMode = false; logMode = false
             pendingPlay = e.name
@@ -786,7 +839,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val sep = if (path.isEmpty() || path == LOCAL) "" else "/"
-        if (e.isDir) { openFolder(e.target ?: (path + sep + e.name)); return }
+        if (e.isDir) {
+            val to = e.target ?: (path + sep + e.name)
+            if (isHelper(path)) helperReturn = to to path
+            openFolder(to)
+            return
+        }
         if (e.isVideo) {
             if (dav == null && !isLocal(path)) return
             // Full screen, in its own player; from a bookmark or the log it starts there, else where it was left.
@@ -854,7 +912,17 @@ class MainActivity : AppCompatActivity() {
         val acts = ArrayList<Pair<String, () -> Unit>>()
         if (e.isDir) acts += "📂  Open" to { onEntryClick(e) }
         else if (e.isMedia) acts += "▶  Play" to { onEntryClick(e) }
-        if (e.isDir || e.isMedia) {
+        // A file listed away from its folder (Recently added, History, search hits): go to the folder, without playing.
+        if (!e.isDir && e.folder != null) acts += "📂  Open its folder" to {
+            if (isHelper(path)) helperReturn = e.folder to path
+            historyMode = false; favMode = false; bmMode = false; logMode = false
+            filter.setText("")
+            path = e.folder
+            scrollToTrack = id
+            selectScrolledTrack = true
+            load()
+        }
+        if ((e.isDir || e.isMedia) && !isHelper(id)) {
             val fav = Favourites.has(id)
             acts += (if (fav) "💔  Remove from favourites" else "♥  Add to favourites") to {
                 val added = Favourites.toggle(id)

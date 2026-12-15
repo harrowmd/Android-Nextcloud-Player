@@ -7,6 +7,7 @@
         <item android:id="@+id/m_log" android:title="Go to Log" />
         <item android:id="@+id/m_home" android:title="Go to Nextcloud" />
         <item android:id="@+id/m_local" android:title="Go to local storage" />
+        <item android:id="@+id/m_recent" android:title="Go to recently added on phone" />
     </group>
     <group android:id="@+id/g_view">
         <item android:id="@+id/m_stats" android:title="Statistics" />
