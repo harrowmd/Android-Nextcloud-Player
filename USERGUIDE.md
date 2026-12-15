@@ -1,11 +1,12 @@
 # Nextcloud Player – User Guide
 
-Nextcloud Player plays music and audiobooks from your Nextcloud server and from the phone's own storage.
+Nextcloud Player plays music, audiobooks and videos from your Nextcloud server and from the phone's own storage.
 It is designed to make long file names easy to read and to pick up every track where you left off.
 
 - [Getting started](#getting-started)
 - [The main screen](#the-main-screen)
 - [Playing tracks](#playing-tracks)
+- [Playing videos](#playing-videos)
 - [Searching](#searching)
 - [Resume and History](#resume-and-history)
 - [Favourites](#favourites)
@@ -44,7 +45,7 @@ It is designed to make long file names easy to read and to pick up every track w
 | **⋮** | The menu (see below). |
 | Info line | "Folder has 64 audio tracks, all start with: …" – the shared start of the file names is shown once here, and each row shows only what differs. |
 | **Search** | Filter this folder; also searches sub-folders (see [Searching](#searching)). |
-| List | Folders first, then tracks. |
+| List | Folders first, then tracks and videos (🎬). |
 | Player bar | Appears once something is loaded: title, position, controls, speed and sleep timer. |
 
 Each track row shows its name in full, then a details line, for example:
@@ -61,7 +62,7 @@ Each track row shows its name in full, then a details line, for example:
 - **Go to History / Go to Favourites / Go to Bookmarks / Go to Log / Go to Nextcloud / Go to local storage**
 - **Statistics**, **Refresh**
 - **Sort: newest first** (otherwise A–Z; names starting with `_` always come first)
-- **Show only audio files** (on by default)
+- **Show only audio and video files** (on by default)
 - **Offline storage…**, **Nextcloud account…**
 - **Help…** (this guide – stored in the app, works offline), **About…** (version, check for updates)
 
@@ -88,6 +89,33 @@ Each track row shows its name in full, then a details line, for example:
 | Title | Tap to go to the playing track's folder |
 | **Speed** | Playback speed (see below) |
 | **Sleep timer** | Stop after a while (see below) |
+
+## Playing videos
+
+Video files (mp4, mkv, webm, mov, 3gp, avi, ts, mpg) show with 🎬 in the list, on Nextcloud and on the phone.
+**Long-press a video → ▶ Play** opens it full screen. Turn the phone sideways for a bigger picture.
+
+- Tap the picture to show or hide the controls: play/pause, back/forward, the time slider, the title, and
+  three buttons along the top:
+  - **🔖 Bookmark** – bookmark the video at this point, with a note (see [Bookmarks](#bookmarks)).
+  - **Speed** – speed for this video only. Videos always start at 1.0×, and your audio speed is not changed.
+  - **Sleep timer** – as for audio: 5–90 minutes (fades out, then pauses), **End of this video**, or **Off**.
+- Opening a video from a bookmark or the **Log** starts it at that point, even if the video is already open.
+- Swipe in from the edge of the screen to get the status and navigation bars back.
+- **Back** stops the video and returns to the list. Its place is saved.
+- **Screen off** (side button, phone in your pocket): the sound carries on. Use the lock screen, the
+  notification or headset buttons to pause and play. Turn the screen on again and the picture comes back.
+- **Home, or switching to another app**: the video shrinks to a **small floating window** and keeps playing.
+  Drag it anywhere, pinch to resize, tap it for play/pause and a button to go back to full screen. Swipe it
+  off the screen, or tap ✕, to stop the video. (If small windows are turned off for Nextcloud Player in
+  Android Settings → Apps → Picture-in-picture, the sound still carries on in the background.)
+- Videos play one at a time: the next video does not start on its own, and videos are not part of the audio queue.
+  While a video is open, the player bar in the list and the notification control the video.
+- Starting a video pauses any audio that is playing; its place is kept. Playing an audio track closes the video.
+- A video carries on from where you stopped it, and appears in **History**, the **Log** and **Statistics** like a track.
+- **Save to phone** saves only the audio files of a folder, not videos, which are usually much bigger.
+- Some videos can't be played if the phone has no decoder for their format (for example some older AVI files or
+  very high-resolution video on an older phone). The title line then says "Can't play this video".
 
 Playback continues with the screen off. Use the lock screen or notification controls, or Bluetooth / headset
 buttons. Playback pauses automatically when headphones are unplugged.
@@ -178,7 +206,7 @@ app is uninstalled**. Updating the app keeps them.
 ## Phone storage and SD card
 
 **⋮ → Go to local storage** lists the phone's storage (internal and SD card). Android asks once for
-permission to read music and audio files. Browse and play exactly as with Nextcloud – resume, history,
+permission to read music and audio files, and for videos. Browse and play exactly as with Nextcloud – resume, history,
 favourites, search and statistics all work for local files too.
 
 ## Sleep timer and speed
@@ -216,3 +244,5 @@ you to allow Nextcloud Player to install apps ("Allow from this source") – tur
 | Download stopped: storage full | Delete saved folders in ⋮ → Offline storage… → Saved folders…. |
 | A track has no length (⏱) | Lengths appear once the track has been played or saved on the phone. |
 | Local storage is empty | Allow "Music and audio" access for Nextcloud Player in Android Settings → Apps. |
+| Videos on the phone don't show | Allow "Photos and videos" access for Nextcloud Player in Android Settings → Apps → Permissions. |
+| "Can't play this video" | The phone can't decode that video format. Try a different copy (mp4 with H.264 plays on any phone). |

@@ -1,6 +1,6 @@
 # Android Nextcloud Player
 
-A simple Android audio player for music and audiobooks stored on a **Nextcloud** server (and on the phone itself).
+A simple Android player for music, audiobooks and videos stored on a **Nextcloud** server (and on the phone itself).
 Built because the Nextcloud app's media player makes it hard to find and pick files with long names.
 
 **Download:** get **m21-nextcloud-player.apk** from the [latest release](../../releases/latest/download/m21-nextcloud-player.apk) ([all releases](../../releases)) and open it on your phone
@@ -14,7 +14,8 @@ Built because the Nextcloud app's media player makes it hard to find and pick fi
   The start shared by every file in a folder (e.g. the book title) is shown once above the list, so each row
   shows only what differs ("21 - Chapter 20 …").
 - **Search** the current folder instantly, and all sub-folders (Nextcloud server-side search) after 3 letters.
-- **Local storage** too: browse and play audio on the phone's memory or SD card.
+- **Local storage** too: browse and play audio and video on the phone's memory or SD card.
+- **Videos** (mp4, mkv, webm, mov, …) play full screen, with resume, history and the log, like tracks.
 - **Resume** every track where you left off; **History** of tracks or folders played; last track highlighted after restart.
 - **Save to phone**: playing a track downloads its whole folder (SD card by default, Wi-Fi only by default),
   so it plays offline. Storage screen to see usage and delete folders not played for 30 days.

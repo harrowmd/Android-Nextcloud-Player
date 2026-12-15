@@ -28,11 +28,19 @@ data class Entry(
     val bookmark: Bookmark? = null,
 ) {
     val isAudio get() = !isDir && (type.startsWith("audio/") || name.substringAfterLast('.', "").lowercase() in AUDIO_EXT)
+    /** Video files play full screen in [VideoActivity], not in the audio queue. */
+    val isVideo get() = !isDir && !isAudio && (type.startsWith("video/") || name.substringAfterLast('.', "").lowercase() in VIDEO_EXT)
+    /** Audio or video: something the app can play. */
+    val isMedia get() = isAudio || isVideo
 
     companion object {
         val AUDIO_EXT = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav")
+        val VIDEO_EXT = setOf("mp4", "m4v", "mkv", "webm", "mov", "3gp", "ts", "avi", "mpg", "mpeg")
     }
 }
+
+/** True if a track id (path) is a video file. */
+fun isVideoId(id: String) = Entry(id.substringAfterLast('/'), false, 0, 0, "").isVideo
 
 class DavException(message: String) : IOException(message)
 

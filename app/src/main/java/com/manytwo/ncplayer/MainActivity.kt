@@ -310,6 +310,17 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     ) == PackageManager.PERMISSION_GRANTED
 
+    /** Android 13+ shows video files on the phone only with this permission (audio has its own). */
+    private fun hasVideoPermission() = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
+
+    /** Asked for videos once per app start, so saying no doesn't bring the question back on every folder. */
+    private var askedVideo = false
+
+    private fun mediaPermissions() =
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO)
+        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 2 && isLocal(path)) load()
@@ -335,11 +346,16 @@ class MainActivity : AppCompatActivity() {
         loadJob?.cancel()
         if (!hasAudioPermission()) {
             all = emptyList(); setPrefix(""); applyFilter()
-            status.text = "Nextcloud Player needs permission to read music files on the phone."
+            status.text = "Nextcloud Player needs permission to read music and video files on the phone."
             status.isVisible = true
-            requestPermissions(arrayOf(
-                if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE), 2)
+            askedVideo = true
+            requestPermissions(mediaPermissions(), 2)
             return
+        }
+        // Music was allowed before videos were supported (1.31): ask for videos too, once.
+        if (!hasVideoPermission() && !askedVideo) {
+            askedVideo = true
+            requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_VIDEO), 2)
         }
         status.isVisible = false
         all = if (p == LOCAL) LocalStorage.roots(this).map { (n, abs) -> Entry(n, true, 0, 0, "", target = LOCAL + abs) }
@@ -358,7 +374,7 @@ class MainActivity : AppCompatActivity() {
         var pending = pendingPlay?.let { n -> adapter.items.indexOfFirst { it.name == n } } ?: -1
         pendingPlay = null
         if (pendingNext && pending >= 0) {
-            val next = (pending + 1 until adapter.items.size).firstOrNull { adapter.items[it].isAudio }
+            val next = (pending + 1 until adapter.items.size).firstOrNull { adapter.items[it].let { n -> n.isMedia && n.isVideo == adapter.items[pending].isVideo } }
             if (next != null) { pending = next; toastStatus("That track was finished: playing the next one") }
         }
         pendingNext = false
@@ -559,7 +575,7 @@ class MainActivity : AppCompatActivity() {
         status.isVisible = false
         val roots = LocalStorage.roots(this).associate { LOCAL + it.second to it.first }
         all = Favourites.all().map { id ->
-            val audio = Entry(id.substringAfterLast('/'), false, 0, 0, "").isAudio
+            val audio = Entry(id.substringAfterLast('/'), false, 0, 0, "").isMedia
             val parent = id.substringBeforeLast('/', "")
             if (audio) Entry(id.substringAfterLast('/'), false, 0, 0, "", folder = parent)
             else Entry(roots[id] ?: id.substringAfterLast('/').ifEmpty { "Nextcloud" }, true, 0, 0, "", folder = id,
@@ -601,7 +617,7 @@ class MainActivity : AppCompatActivity() {
                 var pending = pendingPlay?.let { n -> adapter.items.indexOfFirst { it.name == n } } ?: -1
                 pendingPlay = null
                 if (pendingNext && pending >= 0) {
-                    val next = (pending + 1 until adapter.items.size).firstOrNull { adapter.items[it].isAudio }
+                    val next = (pending + 1 until adapter.items.size).firstOrNull { adapter.items[it].let { n -> n.isMedia && n.isVideo == adapter.items[pending].isVideo } }
                     if (next != null) { pending = next; toastStatus("That track was finished: playing the next one") }
                 }
                 pendingNext = false
@@ -656,10 +672,12 @@ class MainActivity : AppCompatActivity() {
     private fun updateInfo() {
         if (historyMode) { prefixView.isVisible = false; return }
         val tracks = all.count { it.isAudio }
+        val videos = all.count { it.isVideo }
         val deepShown = adapter.items.count { it.folder != null }
         val parts = listOfNotNull(
             if (tracks > 0) "Folder has $tracks audio " + (if (tracks == 1) "track" else "tracks") +
                 (if (adapter.prefix.isNotEmpty()) ", all start with: “${prefixLabel(adapter.prefix)}”" else "") else null,
+            if (videos > 0) (if (tracks > 0) "and " else "Folder has ") + "$videos " + (if (videos == 1) "video" else "videos") else null,
             if (deepShown > 0) "$deepShown found in sub-folders" else null,
         )
         prefixView.text = parts.joinToString("\n")
@@ -691,7 +709,7 @@ class MainActivity : AppCompatActivity() {
             }
             deep = found
                 .filter { (id, _) -> id.substringBeforeLast('/', "") != p.removeSuffix("/") }
-                .filter { (_, e) -> e.isDir || !prefs.audioOnly || e.isAudio }
+                .filter { (_, e) -> e.isDir || !prefs.audioOnly || e.isMedia }
                 .filter { (_, e) -> matches(e.name, f) }
                 .sortedWith(compareBy<Pair<String, Entry>>({ !it.second.isDir }, { it.first.lowercase() }))
                 .map { (id, e) ->
@@ -710,7 +728,7 @@ class MainActivity : AppCompatActivity() {
         val byName = compareBy<Entry> { !it.name.startsWith("_") }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { if (it.isDir) prettyFolder(it.name) else prettyName(it.name) }
         val here = all
-            .filter { it.isDir || !prefs.audioOnly || it.isAudio }
+            .filter { it.isDir || !prefs.audioOnly || it.isMedia }
             .filter { matches(it.name, f) }
             .let { l -> if (historyMode) return l else l }
             .sortedWith(compareBy<Entry> { !it.isDir }.then(
@@ -769,6 +787,14 @@ class MainActivity : AppCompatActivity() {
         }
         val sep = if (path.isEmpty() || path == LOCAL) "" else "/"
         if (e.isDir) { openFolder(e.target ?: (path + sep + e.name)); return }
+        if (e.isVideo) {
+            if (dav == null && !isLocal(path)) return
+            // Full screen, in its own player; from a bookmark or the log it starts there, else where it was left.
+            val at = pendingStart
+            pendingStart = null
+            VideoActivity.start(this, path + sep + e.name, prettyName(e.name), at)
+            return
+        }
         if (!e.isAudio) { showDetails(e); return }
         val d = dav
         if (d == null && !isLocal(path)) return
@@ -790,6 +816,8 @@ class MainActivity : AppCompatActivity() {
         // From a bookmark: start there (the player service asks History too, when the track changes).
         pendingStart?.let { History.startNextAt(path + sep + e.name, it) }
         pendingStart = null
+        // A video open (full screen, small window or sound only) is closed first, so the audio player is in control.
+        PlaybackService.instance?.stopVideo()
         c.setMediaItems(items, queue.indexOf(e), History.resumePos(path + sep + e.name))
         c.setPlaybackSpeed(prefs.speed)
         c.prepare()
@@ -803,12 +831,12 @@ class MainActivity : AppCompatActivity() {
      */
     private fun onRowTap(e: Entry) {
         if (e.isDir) { onEntryClick(e); return }
-        if (!e.isAudio) { showDetails(e); return }
+        if (!e.isMedia) { showDetails(e); return }
         val id = fullId(e)
         adapter.selected = if (adapter.selected == id) null else id
         if (adapter.selected != null && prefs.tapHints < 3) {
             prefs.tapHints = prefs.tapHints + 1
-            toastStatus("Long-press a track to play it")
+            toastStatus("Long-press a track or video to play it")
         }
     }
 
@@ -825,8 +853,8 @@ class MainActivity : AppCompatActivity() {
         val id = fullId(e)
         val acts = ArrayList<Pair<String, () -> Unit>>()
         if (e.isDir) acts += "📂  Open" to { onEntryClick(e) }
-        else if (e.isAudio) acts += "▶  Play" to { onEntryClick(e) }
-        if (e.isDir || e.isAudio) {
+        else if (e.isMedia) acts += "▶  Play" to { onEntryClick(e) }
+        if (e.isDir || e.isMedia) {
             val fav = Favourites.has(id)
             acts += (if (fav) "💔  Remove from favourites" else "♥  Add to favourites") to {
                 val added = Favourites.toggle(id)
@@ -912,7 +940,8 @@ class MainActivity : AppCompatActivity() {
             adapter.playing = if (last.substringBeforeLast('/', "") == path) last.substringAfterLast('/') else null
             return
         }
-        if (item.mediaId != prefs.lastTrack) prefs.lastTrack = item.mediaId
+        // While a video is open the bar shows and controls it, but the widget/car resume keeps the last audio track.
+        if (item.mediaId != prefs.lastTrack && !isVideoId(item.mediaId)) prefs.lastTrack = item.mediaId
         barTitle.text = item.mediaMetadata.title ?: item.mediaId
         barSub.text = item.mediaMetadata.artist
         speedBtn.text = "Speed " + speedLabel(c.playbackParameters.speed)

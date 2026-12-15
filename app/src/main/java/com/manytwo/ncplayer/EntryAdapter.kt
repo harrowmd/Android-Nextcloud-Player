@@ -56,6 +56,7 @@ class EntryAdapter(
             e.isDir -> "📁"
             isPlaying -> "🔊"
             e.isAudio -> "🎵"
+            e.isVideo -> "🎬"
             else -> "📄"
         }
         h.title.text = if (e.isDir) prettyFolder(e.name) else shortName(prettyName(e.name), prefix)
@@ -63,8 +64,8 @@ class EntryAdapter(
         val ext = e.name.substringAfterLast('.', "").lowercase()
         val id = if (e.isDir) "" else idFor(e)
         val mark = if (e.isDir || (isPlaying && playingInBar)) null else History.get(id)
-        val local = if (e.isAudio && !isLocal(id) && Downloads.localFile(id) != null) "on phone" else null
-        val length = if (e.isAudio) Durations.get(id)?.let { "⏱ " + formatTime(it) } else null
+        val local = if (e.isMedia && !isLocal(id) && Downloads.localFile(id) != null) "on phone" else null
+        val length = if (e.isMedia) Durations.get(id)?.let { "⏱ " + formatTime(it) } else null
         val favId = when {
             e.target != null -> e.target
             e.folder != null && e.isDir -> e.folder
@@ -77,7 +78,7 @@ class EntryAdapter(
             e.isDir -> "folder"
             e.folder != null -> listOfNotNull(length, progressLabel(mark), local, prettyFolder(e.folder.substringAfterLast('/')),
                 if (e.modified > 0) dateFmt.format(Date(e.modified)) else null).joinToString("  ·  ")
-            e.isAudio -> listOfNotNull(length, progressLabel(mark), local, ext, formatSize(e.size)).joinToString("  ·  ")
+            e.isMedia -> listOfNotNull(length, progressLabel(mark), local, ext, formatSize(e.size)).joinToString("  ·  ")
             else -> listOfNotNull(ext, formatSize(e.size),
                 if (e.modified > 0) dateFmt.format(Date(e.modified)) else null).joinToString("  ·  ")
         }

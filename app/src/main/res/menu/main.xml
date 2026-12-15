@@ -12,7 +12,7 @@
         <item android:id="@+id/m_stats" android:title="Statistics" />
         <item android:id="@+id/m_refresh" android:title="Refresh" />
         <item android:id="@+id/m_sort" android:title="Sort: newest first" android:checkable="true" />
-        <item android:id="@+id/m_audio" android:title="Show only audio files" android:checkable="true" />
+        <item android:id="@+id/m_audio" android:title="Show only audio and video files" android:checkable="true" />
     </group>
     <group android:id="@+id/g_settings">
         <item android:id="@+id/m_storage" android:title="Offline storage…" />

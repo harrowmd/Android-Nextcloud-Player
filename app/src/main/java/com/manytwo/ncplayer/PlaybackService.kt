@@ -35,17 +35,128 @@ import okhttp3.OkHttpClient
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    /** The audio player: the queue, the widget, headset and car resume. */
+    private var audioPlayer: ExoPlayer? = null
+    /** Streams with the app password; downloaded and local files play directly. Shared by both players. */
+    private lateinit var sources: DefaultMediaSourceFactory
     private val handler = Handler(Looper.getMainLooper())
     private val saver = object : Runnable {
         override fun run() {
-            session?.player?.let {
+            audioPlayer?.let {
                 if (it.isPlaying) {
                     savePosition(it, force = false)
                     it.currentMediaItem?.mediaId?.let { id -> PlayLog.progress(id, it.currentPosition, it.duration) }
                 }
             }
+            videoPlayer?.let { if (it.isPlaying) { saveVideo(it, force = false); PlayLog.progress(videoId, it.currentPosition, it.duration) } }
             handler.postDelayed(this, 5_000)
         }
+    }
+
+    // --- video ---
+    // A video gets its own player, but it lives here in the service (not in the video screen), so its sound
+    // carries on with the screen off or another app in front. While a video is loaded the media session
+    // (notification, lock screen, headset buttons, the app's player bar) controls it; closing it hands
+    // the session back to the audio player.
+
+    /** The video player while a video is loaded, else null. */
+    var videoPlayer: ExoPlayer? = null
+        private set
+    private var videoId = ""
+    /** The video loaded now ("" if none). */
+    val currentVideo get() = videoId
+    /** When watching time was last added to the stats (0 = not playing). */
+    private var videoMark = 0L
+    /** Called (once) when the video is closed from outside the video screen, e.g. an audio track was played. */
+    var onVideoClosed: (() -> Unit)? = null
+
+    /** Loads and plays a video at [start]; pauses the audio. Returns the player for the video screen to show. */
+    fun startVideo(id: String, uri: android.net.Uri, title: String, artist: String, start: Long): ExoPlayer {
+        audioPlayer?.pause()
+        val v = videoPlayer ?: buildVideoPlayer().also { videoPlayer = it }
+        if (videoId.isNotEmpty() && videoId != id) closeVideoMark(v, "another video started")
+        videoId = id
+        AppLog.log("video: $id")
+        Stats.newSession()
+        v.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(id)
+            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title).setArtist(artist).build())
+            .build(), start)
+        v.prepare()
+        v.play()
+        session?.let { if (it.player !== v) it.player = v }
+        return v
+    }
+
+    /** Video screen visible (or in its small window) or not: with nothing to show, the picture isn't decoded. */
+    fun showVideo(visible: Boolean) {
+        val v = videoPlayer ?: return
+        val off = C.TRACK_TYPE_VIDEO in v.trackSelectionParameters.disabledTrackTypes
+        if (off == !visible) return
+        AppLog.log(if (visible) "video: picture on" else "video: picture off (sound only)")
+        v.trackSelectionParameters = v.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !visible).build()
+    }
+
+    /** Closes the video: saves where it got to and gives the session back to the audio player. */
+    fun stopVideo() {
+        val v = videoPlayer ?: return
+        closeVideoMark(v, "player closed")
+        AppLog.log("video closed: $videoId")
+        videoPlayer = null
+        videoId = ""
+        audioPlayer?.let { a -> session?.let { if (it.player !== a) it.player = a } }
+        v.release()
+        onVideoClosed?.let { onVideoClosed = null; it() }
+    }
+
+    private fun closeVideoMark(v: Player, how: String) {
+        if (v.isPlaying) { saveVideo(v); PlayLog.finish(videoId, v.currentPosition, v.duration, how) }
+        else if (v.playbackState != Player.STATE_ENDED) History.update(videoId, v.currentPosition, v.duration)
+        videoMark = 0
+    }
+
+    private fun saveVideo(p: Player, force: Boolean = true) {
+        if (videoId.isEmpty() || p.playbackState == Player.STATE_ENDED) return
+        History.update(videoId, p.currentPosition, p.duration, force)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (videoMark > 0) Stats.listened(videoId, now - videoMark)
+        videoMark = if (p.isPlaying) now else 0
+    }
+
+    private fun buildVideoPlayer(): ExoPlayer {
+        val v = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(sources)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            // Keeps the phone (and Wi-Fi) awake while streaming with the screen off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        v.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                AppLog.log(if (isPlaying) "video playing → ${outputDevices()}" else "video stopped/paused")
+                if (videoId.isEmpty()) return
+                if (isPlaying) {
+                    videoMark = android.os.SystemClock.elapsedRealtime()
+                    PlayLog.begin(videoId, v.currentPosition, v.duration)
+                } else {
+                    saveVideo(v)
+                    PlayLog.finish(videoId, v.currentPosition, v.duration,
+                        if (v.playbackState == Player.STATE_ENDED) "finished" else "paused")
+                }
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state != Player.STATE_ENDED || videoId.isEmpty()) return
+                History.markDone(videoId)
+                // "End of this track" sleep timer: the video has ended, so the timer is done (it must not
+                // carry on and stop the next audio track too).
+                if (SleepTimer.endOfTrack) { AppLog.log("sleep timer: video ended"); SleepTimer.cancel() }
+            }
+            override fun onPlayerError(error: PlaybackException) =
+                AppLog.log("VIDEO ERROR ${error.errorCodeName}: ${error.message} ${error.cause}")
+        })
+        return v
     }
 
     private val sleepTick = object : Runnable {
@@ -96,8 +207,9 @@ class PlaybackService : MediaSessionService() {
                     .header("Authorization", Credentials.basic(prefs.user, prefs.pass)).build())
             }
             .build()
+        sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, OkHttpDataSource.Factory(http)))
         val player = ExoPlayer.Builder(this, NormalisingRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, OkHttpDataSource.Factory(http))))
+            .setMediaSourceFactory(sources)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -188,6 +300,8 @@ class PlaybackService : MediaSessionService() {
                 try { com.google.common.util.concurrent.Futures.immediateFuture(lastTrackItem()) }
                 catch (e: Exception) { com.google.common.util.concurrent.Futures.immediateFailedFuture(e) }
         }).build()
+        audioPlayer = player
+        instance = this
         handler.post(saver)
     }
 
@@ -249,6 +363,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        instance = null
+        stopVideo()
         handler.removeCallbacks(saver)
         handler.removeCallbacks(sleepTick)
         SleepTimer.onChange = null
@@ -259,7 +375,14 @@ class PlaybackService : MediaSessionService() {
         Stats.save()
         session?.run { player.release(); release() }
         session = null
+        audioPlayer = null
         super.onDestroy()
+    }
+
+    companion object {
+        /** The running service (same process), for the video screen and for closing a video. */
+        var instance: PlaybackService? = null
+            private set
     }
 }
 
