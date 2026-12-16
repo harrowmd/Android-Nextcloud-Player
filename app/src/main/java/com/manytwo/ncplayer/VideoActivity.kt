@@ -168,7 +168,8 @@ class VideoActivity : AppCompatActivity() {
         val name = intent.getStringExtra(EXTRA_TITLE) ?: prettyName(id.substringAfterLast('/'))
         title.text = name
         val prefs = Prefs(this)
-        val uri = Downloads.localFile(id)?.let { android.net.Uri.fromFile(it) }
+        val uri = intent.getStringExtra(EXTRA_URI)?.let { android.net.Uri.parse(it) }
+            ?: Downloads.localFile(id)?.let { android.net.Uri.fromFile(it) }
             ?: android.net.Uri.parse(Dav(prefs.server, prefs.user, prefs.pass).url(id))
         val folder = id.removePrefix(LOCAL).substringBeforeLast('/', "").substringAfterLast('/')
         player?.removeListener(listener)
@@ -314,13 +315,18 @@ class VideoActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_ID = "id"
+        /** A content address from another app, when the video isn't a file this app can read itself. */
+        private const val EXTRA_URI = "uri"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_START = "start"
 
         /** [start]: position to play from (a bookmark or the log); null = where it was left. */
-        fun start(context: Context, id: String, title: String, start: Long? = null) =
+        fun start(context: Context, id: String, title: String, start: Long? = null, uri: android.net.Uri? = null) =
             context.startActivity(Intent(context, VideoActivity::class.java).putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title)
-                .apply { if (start != null) putExtra(EXTRA_START, start) })
+                .apply {
+                    if (start != null) putExtra(EXTRA_START, start)
+                    if (uri != null) { putExtra(EXTRA_URI, uri.toString()); data = uri; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                })
 
     }
 }

@@ -1,5 +1,6 @@
 package com.manytwo.ncplayer
 
+import android.content.Intent
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -245,6 +246,82 @@ class MainActivity : AppCompatActivity() {
             if (historyMode && !favMode && !bmMode && !logMode) showHistory()
         }
         if (prefs.configured) connect() else showAccount()
+        if (savedInstanceState == null) takeOpenRequest(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeOpenRequest(intent)
+    }
+
+    /** A file another app asked us to play ("Open with" / default player), waiting for the player connection. */
+    private var openRequest: Intent? = null
+
+    private fun takeOpenRequest(i: Intent?) {
+        if (i?.action != Intent.ACTION_VIEW || i.data == null) return
+        openRequest = Intent(i)
+        // Handled once: a rebuilt screen (rotation) must not start it again.
+        i.action = Intent.ACTION_MAIN
+        tryOpenRequest()
+    }
+
+    /** The real file behind [uri] if this app can read it, its name and its type. */
+    @Suppress("DEPRECATION")
+    private fun openedFile(uri: android.net.Uri, type: String?): Triple<String?, String, String> {
+        var path: String? = if (uri.scheme == "file") uri.path else null
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "Opened file"
+        var mime = type
+        if (uri.scheme == "content") runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DATA,
+                android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getColumnIndex(android.provider.MediaStore.MediaColumns.DATA).takeIf { it >= 0 }?.let { path = c.getString(it) }
+                    c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { c.getString(it)?.let { n -> name = n } }
+                }
+            }
+            if (mime.isNullOrEmpty()) mime = contentResolver.getType(uri)
+        }.onFailure { AppLog.log("open: can't look up $uri: $it") }
+        val file = path?.let { java.io.File(it) }?.takeIf { it.isFile && it.canRead() }
+        if (file != null) name = file.name
+        val m = mime?.takeIf { it.isNotEmpty() && it != "*/*" }
+            ?: if (isVideoId(name)) "video/mp4" else "audio/mpeg"
+        return Triple(file?.path, name, m)
+    }
+
+    private fun tryOpenRequest() {
+        val i = openRequest ?: return
+        val c = controller ?: return   // played as soon as the player is connected (onStart)
+        openRequest = null
+        val uri = i.data ?: return
+        lifecycleScope.launch {
+            val (file, name, mime) = withContext(Dispatchers.IO) { openedFile(uri, i.type) }
+            val id = if (file != null) LOCAL + file else uri.toString()
+            val title = prettyName(name)
+            val folder = file?.let { prettyFolder(it.substringBeforeLast('/').substringAfterLast('/')) } ?: "Opened file"
+            AppLog.log("open from another app: $id ($mime)")
+            if (mime.startsWith("video/")) {
+                VideoActivity.start(this@MainActivity, id, title, uri = if (file == null) uri else null)
+            } else {
+                // The file alone: it replaces whatever was playing, and resumes where it was left.
+                PlaybackService.instance?.stopVideo()
+                val item = MediaItem.Builder()
+                    .setUri(if (file != null) android.net.Uri.fromFile(java.io.File(file)) else uri)
+                    .setMediaId(id)
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(folder).build())
+                    .build()
+                c.setMediaItems(listOf(item), 0, History.resumePos(id))
+                c.setPlaybackSpeed(prefs.speed)
+                c.prepare()
+                c.play()
+            }
+            // Show where it is, with the file selected.
+            if (file != null && prefs.configured) {
+                historyMode = false; favMode = false; bmMode = false; logMode = false; helperReturn = null
+                scrollToTrack = id; selectScrolledTrack = true
+                openFolder(LOCAL + file.substringBeforeLast('/'))
+            }
+        }
     }
 
     override fun onStart() {
@@ -255,6 +332,7 @@ class MainActivity : AppCompatActivity() {
         f.addListener({
             controller = runCatching { f.get() }.getOrNull()?.also { it.addListener(playerListener) }
             updateBar()
+            tryOpenRequest()
         }, ContextCompat.getMainExecutor(this))
         handler.post(ticker)
     }

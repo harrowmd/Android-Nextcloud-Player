@@ -125,6 +125,22 @@ Video files (mp4, mkv, webm, mov, 3gp, avi, ts, mpg) show with 🎬 in the list,
 Playback continues with the screen off. Use the lock screen or notification controls, or Bluetooth / headset
 buttons. Playback pauses automatically when headphones are unplugged.
 
+## Playing files from other apps
+
+Nextcloud Player can be the phone's player for audio and video files, so other apps (Pod Downloader, a file
+manager, a browser download, a messaging app) can hand files to it.
+
+The first time an app opens an audio file, Android asks which app to use: choose **Nextcloud Player** and tap
+**Always** to make it the default (or **Just once**). Do the same for a video file if you want it for videos too.
+
+- An audio file plays on its own, replacing whatever was playing, and carries on where it was left last time.
+  Notification, lock-screen and car controls work as usual. If the file is on the phone, its folder opens
+  with the file highlighted.
+- A video opens full screen, as when you play one yourself.
+
+To change the default player later: Android Settings → Apps → Nextcloud Player → **Open by default** → clear the
+defaults; Android asks again next time.
+
 ## Searching
 
 Type in **Search**:
