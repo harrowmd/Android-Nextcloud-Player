@@ -131,7 +131,11 @@ class Dav(server: String, private val user: String, pass: String) {
                     val t = text.toString().trim()
                     when (p.name) {
                         "href" -> href = Uri.decode(t).trimEnd('/')
-                        "getcontentlength" -> size = t.toLongOrNull() ?: 0
+                        // Empty values come from the "404 not found" part of the reply (folders have no
+                        // getcontentlength): they must not overwrite what the "200" part gave.
+                        "getcontentlength" -> t.toLongOrNull()?.let { size = it }
+                        // Nextcloud's folder size (files have getcontentlength).
+                        "size" -> if (p.namespace == "http://owncloud.org/ns" && size == 0L) t.toLongOrNull()?.let { size = it }
                         "getlastmodified" -> mod = runCatching { HTTP_DATE.get()!!.parse(t)!!.time }.getOrDefault(0)
                         "getcontenttype" -> type = t
                         "response" -> if (href.isNotEmpty())
@@ -145,7 +149,7 @@ class Dav(server: String, private val user: String, pass: String) {
 
     companion object {
         private const val PROPS = """<?xml version="1.0"?>
-<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getcontenttype/></d:prop></d:propfind>"""
+<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:resourcetype/><d:getcontentlength/><oc:size/><d:getlastmodified/><d:getcontenttype/></d:prop></d:propfind>"""
         private val HTTP_DATE = ThreadLocal.withInitial { SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US) }
     }
 }

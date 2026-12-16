@@ -12,8 +12,27 @@
     <group android:id="@+id/g_view">
         <item android:id="@+id/m_stats" android:title="Statistics" />
         <item android:id="@+id/m_refresh" android:title="Refresh" />
-        <item android:id="@+id/m_sort" android:title="Sort: newest first" android:checkable="true" />
-        <item android:id="@+id/m_audio" android:title="Show only audio and video files" android:checkable="true" />
+        <item android:id="@+id/m_sort" android:title="Sort">
+            <menu>
+                <group android:id="@+id/g_sort" android:checkableBehavior="single">
+                    <item android:id="@+id/m_sort_name" android:title="Name (A–Z)" />
+                    <item android:id="@+id/m_sort_newest" android:title="Newest first" />
+                    <item android:id="@+id/m_sort_oldest" android:title="Oldest first" />
+                    <item android:id="@+id/m_sort_largest" android:title="Largest first" />
+                    <item android:id="@+id/m_sort_smallest" android:title="Smallest first" />
+                </group>
+            </menu>
+        </item>
+        <item android:id="@+id/m_show" android:title="Show">
+            <menu>
+                <group android:id="@+id/g_show" android:checkableBehavior="single">
+                    <item android:id="@+id/m_show_media" android:title="Audio and video" />
+                    <item android:id="@+id/m_show_audio" android:title="Audio only" />
+                    <item android:id="@+id/m_show_video" android:title="Video only" />
+                    <item android:id="@+id/m_show_all" android:title="All files" />
+                </group>
+            </menu>
+        </item>
     </group>
     <group android:id="@+id/g_settings">
         <item android:id="@+id/m_storage" android:title="Offline storage…" />

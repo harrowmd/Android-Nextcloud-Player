@@ -31,6 +31,14 @@ class Prefs(context: Context) {
     var audioOnly: Boolean
         get() = sp.getBoolean("audioOnly", true)
         set(v) = sp.edit().putBoolean("audioOnly", v).apply()
+    /** Which files folders list: all, media (audio and video), audio or video. Folders always show. */
+    var show: String
+        get() = sp.getString("show", null) ?: if (audioOnly) "media" else "all"
+        set(v) = sp.edit().putString("show", v).apply()
+    /** File order: name (A-Z), newest, oldest, largest or smallest. Folders always come first. */
+    var sortBy: String
+        get() = sp.getString("sortBy", null) ?: if (newestFirst) "newest" else "name"
+        set(v) = sp.edit().putString("sortBy", v).apply()
 
     /** Index into Context.getExternalFilesDirs(): 0 = phone storage, 1 = SD card. -1 = not chosen yet (use SD if present). */
     var storageIndex: Int

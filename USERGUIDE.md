@@ -62,8 +62,11 @@ Each track row shows its name in full, then a details line, for example:
 - **Go to History / Go to Favourites / Go to Bookmarks / Go to Log / Go to Nextcloud / Go to local storage /
   Go to recently added on phone**
 - **Statistics**, **Refresh**
-- **Sort: newest first** (otherwise A–Z; names starting with `_` always come first)
-- **Show only audio and video files** (on by default)
+- **Sort** – Name (A–Z), Newest first, Oldest first, Largest first or Smallest first. Folders always come
+  first and are sorted the same way (Nextcloud folders show their size; folders on the phone don't, so
+  they stay A–Z when sorting by size). With Name, names starting with `_` come first.
+- **Show** – Audio and video (the default), Audio only, Video only or All files. Folders always show.
+  The setting also applies to search results and Recently added.
 - **Offline storage…**, **Nextcloud account…**
 - **Help…** (this guide – stored in the app, works offline), **About…** (version, check for updates)
 

@@ -125,8 +125,14 @@ class MainActivity : AppCompatActivity() {
                 menuInflater.inflate(R.menu.main, menu)
                 // Thin lines between the groups (Go to… / view / settings).
                 androidx.core.view.MenuCompat.setGroupDividerEnabled(menu, true)
-                menu.findItem(R.id.m_sort).isChecked = prefs.newestFirst
-                menu.findItem(R.id.m_audio).isChecked = prefs.audioOnly
+                val sortIds = mapOf("name" to R.id.m_sort_name, "newest" to R.id.m_sort_newest, "oldest" to R.id.m_sort_oldest,
+                    "largest" to R.id.m_sort_largest, "smallest" to R.id.m_sort_smallest)
+                val showIds = mapOf("media" to R.id.m_show_media, "audio" to R.id.m_show_audio,
+                    "video" to R.id.m_show_video, "all" to R.id.m_show_all)
+                menu.findItem(sortIds[prefs.sortBy] ?: R.id.m_sort_name).let { it.isChecked = true
+                    menu.findItem(R.id.m_sort).title = "Sort: " + it.title.toString().lowercase().replace("(a–z)", "A–Z") }
+                menu.findItem(showIds[prefs.show] ?: R.id.m_show_media).let { it.isChecked = true
+                    menu.findItem(R.id.m_show).title = "Show: " + it.title.toString().lowercase() }
                 setOnMenuItemClickListener { onOptionsItemSelected(it) }
                 show()
             }
@@ -271,8 +277,16 @@ class MainActivity : AppCompatActivity() {
             R.id.m_home -> { historyMode = false; helperReturn = null; openFolder("") }
             R.id.m_local -> { historyMode = false; helperReturn = null; openFolder(LOCAL) }
             R.id.m_recent -> { historyMode = false; helperReturn = null; openFolder(LOCAL_RECENT) }
-            R.id.m_sort -> { prefs.newestFirst = !prefs.newestFirst; applyFilter() }
-            R.id.m_audio -> { prefs.audioOnly = !prefs.audioOnly; applyFilter() }
+            R.id.m_sort, R.id.m_show -> {}
+            R.id.m_sort_name -> setSort("name")
+            R.id.m_sort_newest -> setSort("newest")
+            R.id.m_sort_oldest -> setSort("oldest")
+            R.id.m_sort_largest -> setSort("largest")
+            R.id.m_sort_smallest -> setSort("smallest")
+            R.id.m_show_media -> setShow("media")
+            R.id.m_show_audio -> setShow("audio")
+            R.id.m_show_video -> setShow("video")
+            R.id.m_show_all -> setShow("all")
             R.id.m_account -> showAccount()
             R.id.m_storage -> showStorage()
             R.id.m_help -> startActivity(android.content.Intent(this, HelpActivity::class.java))
@@ -280,6 +294,17 @@ class MainActivity : AppCompatActivity() {
             else -> return super.onOptionsItemSelected(item)
         }
         return true
+    }
+
+    private fun setSort(v: String) { prefs.sortBy = v; applyFilter() }
+    private fun setShow(v: String) { prefs.show = v; applyFilter() }
+
+    /** Whether the Show setting lets this row through. Folders always show. */
+    private fun shown(e: Entry) = e.isDir || when (prefs.show) {
+        "all" -> true
+        "audio" -> e.isAudio
+        "video" -> e.isVideo
+        else -> e.isMedia
     }
 
     // --- browsing ---
@@ -759,7 +784,7 @@ class MainActivity : AppCompatActivity() {
             }
             deep = found
                 .filter { (id, _) -> id.substringBeforeLast('/', "") != p.removeSuffix("/") }
-                .filter { (_, e) -> e.isDir || !prefs.audioOnly || e.isMedia }
+                .filter { (_, e) -> shown(e) }
                 .filter { (_, e) -> matches(e.name, f) }
                 .sortedWith(compareBy<Pair<String, Entry>>({ !it.second.isDir }, { it.first.lowercase() }))
                 .map { (id, e) ->
@@ -778,13 +803,21 @@ class MainActivity : AppCompatActivity() {
         val byName = compareBy<Entry> { !it.name.startsWith("_") }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { if (it.isDir) prettyFolder(it.name) else prettyName(it.name) }
         val here = all
-            .filter { it.isDir || !prefs.audioOnly || it.isMedia }
+            .filter { shown(it) }
             .filter { matches(it.name, f) }
             .let { l -> if (historyMode || path == LOCAL || isHelper(path)) return l else l }
-            .sortedWith(compareBy<Entry> { !it.isDir }.then(
-                if (prefs.newestFirst) compareByDescending<Entry> { it.modified }.then(byName) else byName
-            ))
-        return if (historyMode || filter.text.isBlank()) here else here + deep
+        // Folders first, then the chosen order; ties (and folders of unknown size) by name.
+        val order = when (prefs.sortBy) {
+            "newest" -> compareByDescending<Entry> { it.modified }
+            "oldest" -> compareBy<Entry> { it.modified }
+            "largest" -> compareByDescending<Entry> { it.size }
+            "smallest" -> compareBy<Entry> { it.size }
+            else -> null
+        }
+        val cmp = compareBy<Entry> { !it.isDir }.then(order?.then(byName) ?: byName)
+        val sorted = here.sortedWith(cmp)
+        // Search results from sub-folders stay grouped by folder when sorting by name.
+        return if (historyMode || filter.text.isBlank()) sorted else sorted + (if (order == null) deep else deep.sortedWith(cmp))
     }
 
     private fun applyFilter() {

@@ -75,7 +75,7 @@ class EntryAdapter(
         val heart = if (Favourites.has(favId)) "♥  " else ""
         h.meta.text = heart + when {
             e.note != null -> e.note
-            e.isDir -> "folder"
+            e.isDir -> if (e.size > 0) "folder  ·  ${formatSize(e.size)}" else "folder"
             e.folder != null -> listOfNotNull(length, progressLabel(mark), local, prettyFolder(e.folder.substringAfterLast('/')),
                 if (e.modified > 0) dateFmt.format(Date(e.modified)) else null).joinToString("  ·  ")
             e.isMedia -> listOfNotNull(length, progressLabel(mark), local, ext, formatSize(e.size)).joinToString("  ·  ")
