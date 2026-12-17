@@ -109,9 +109,16 @@ class VideoActivity : AppCompatActivity() {
             }
         speedBtn = button("Speed 1.0×") { chooseSpeed() }
         sleepBtn = button(SleepTimer.label()) { chooseSleep() }
+        // Close: filled, so it stands out from the other buttons.
+        val closeBtn = MaterialButton(this).apply {
+            text = "Close"
+            isAllCaps = false
+            setOnClickListener { close() }
+        }
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = pad / 2 } }
+            addView(closeBtn, lp())
             addView(button("🔖 Bookmark") { addBookmark() }, lp())
             addView(speedBtn, lp())
             addView(sleepBtn, lp())
@@ -144,6 +151,11 @@ class VideoActivity : AppCompatActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+
+        // Back closes the video too, and always returns to the list (some phones would otherwise go to the home screen).
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = close()
+        })
 
         // Connecting starts the service (if the app's main screen hasn't already); then play.
         val f = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
@@ -297,6 +309,13 @@ class VideoActivity : AppCompatActivity() {
     private fun speedLabel(v: Float) = "%.2f".format(java.util.Locale.US, v).trimEnd('0').let { if (it.endsWith(".")) it + "0" else it } + "×"
 
     private fun toast(msg: String) = android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+
+    /** Stops the video (its place is saved, in onDestroy) and goes back to the list of tracks. */
+    private fun close() {
+        AppLog.log("video: closed")
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
+    }
 
     private fun updatePip() { runCatching { setPictureInPictureParams(pipParams()) } }
 

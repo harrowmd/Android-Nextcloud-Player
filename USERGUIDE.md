@@ -101,13 +101,15 @@ Video files (mp4, mkv, webm, mov, 3gp, avi, ts, mpg) show with 🎬 in the list,
 **Long-press a video → ▶ Play** opens it full screen. Turn the phone sideways for a bigger picture.
 
 - Tap the picture to show or hide the controls: play/pause, back/forward, the time slider, the title, and
-  three buttons along the top:
+  four buttons along the top:
+  - **Close** – stop the video and go back to the list (its place is saved).
   - **🔖 Bookmark** – bookmark the video at this point, with a note (see [Bookmarks](#bookmarks)).
   - **Speed** – speed for this video only. Videos always start at 1.0×, and your audio speed is not changed.
   - **Sleep timer** – as for audio: 5–90 minutes (fades out, then pauses), **End of this video**, or **Off**.
 - Opening a video from a bookmark or the **Log** starts it at that point, even if the video is already open.
 - Swipe in from the edge of the screen to get the status and navigation bars back.
-- **Back** stops the video and returns to the list. Its place is saved.
+- **Close** (the highlighted button, first in the row under the title) or **Back** stops the video and returns to
+  the list. Its place is saved.
 - **Screen off** (side button, phone in your pocket): the sound carries on. Use the lock screen, the
   notification or headset buttons to pause and play. Turn the screen on again and the picture comes back.
 - **Home, or switching to another app**: the video shrinks to a **small floating window** and keeps playing.
