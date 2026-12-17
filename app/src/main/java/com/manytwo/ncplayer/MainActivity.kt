@@ -181,13 +181,19 @@ class MainActivity : AppCompatActivity() {
             if (historyMode || path.isNotEmpty()) goUp() else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
         }
 
-        play.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
+        play.setOnClickListener {
+            val c = controller ?: return@setOnClickListener
+            if (c.playWhenReady) { c.pause(); return@setOnClickListener }
+            c.play()
+            // A video plays in its own screen: bring that to the front, not just its sound.
+            showVideoScreen()
+        }
         play.setOnLongClickListener { addBookmark(); true }
         findViewById<MaterialButton>(R.id.prev).setOnClickListener { controller?.seekToPreviousMediaItem() }
         findViewById<MaterialButton>(R.id.next).setOnClickListener { controller?.seekToNextMediaItem() }
         findViewById<MaterialButton>(R.id.back15).setOnClickListener { controller?.run { seekTo(maxOf(0, currentPosition - 15_000)) } }
         findViewById<MaterialButton>(R.id.fwd15).setOnClickListener { controller?.run { seekTo(currentPosition + 15_000) } }
-        barTitle.setOnClickListener { jumpToPlaying() }
+        barTitle.setOnClickListener { if (!showVideoScreen()) jumpToPlaying() }
         speedBtn = findViewById(R.id.speed)
         sleepBtn = findViewById(R.id.sleep)
         speedBtn.setOnClickListener { chooseSpeed() }
@@ -253,6 +259,14 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         takeOpenRequest(intent)
+    }
+
+    /** If a video is loaded, brings its screen to the front (it carries on where it is). True if there was one. */
+    private fun showVideoScreen(): Boolean {
+        val id = PlaybackService.instance?.currentVideo?.takeIf { it.isNotEmpty() } ?: return false
+        val title = controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: prettyName(id.substringAfterLast('/'))
+        VideoActivity.start(this, id, title)
+        return true
     }
 
     /** A file another app asked us to play ("Open with" / default player), waiting for the player connection. */

@@ -115,7 +115,8 @@ Video files (mp4, mkv, webm, mov, 3gp, avi, ts, mpg) show with 🎬 in the list,
   off the screen, or tap ✕, to stop the video. (If small windows are turned off for Nextcloud Player in
   Android Settings → Apps → Picture-in-picture, the sound still carries on in the background.)
 - Videos play one at a time: the next video does not start on its own, and videos are not part of the audio queue.
-  While a video is open, the player bar in the list and the notification control the video.
+  While a video is open, the player bar in the list and the notification control the video. Tapping **▶** in
+  the player bar (or the title in the bar) brings the video's screen back to the front.
 - Starting a video pauses any audio that is playing; its place is kept. Playing an audio track closes the video.
 - A video carries on from where you stopped it, and appears in **History**, the **Log** and **Statistics** like a track.
 - **Save to phone** saves only the audio files of a folder, not videos, which are usually much bigger.
